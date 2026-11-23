@@ -1,0 +1,68 @@
+package org.microservices.followup;
+
+import org.microservices.followup.dto.CreateFollowUpRequest;
+import org.microservices.followup.model.FollowUpTask;
+import org.microservices.followup.service.FollowUpService;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.net.URI;
+import java.util.List;
+import java.util.Map;
+
+@RestController
+@RequestMapping("/follow-ups")
+public class FollowUpController {
+
+    private final FollowUpService followUpService;
+
+    public FollowUpController(FollowUpService followUpService) {
+        this.followUpService = followUpService;
+    }
+
+    @GetMapping("/health")
+    public Map<String, String> health(){
+
+        return Map.of(
+                "service", "follow-up-service",
+                "status","UP"
+        );
+    }
+
+    @GetMapping
+    public ResponseEntity<List<FollowUpTask>> getAllFollowUps(){
+        return ResponseEntity.ok(followUpService.getAllFollowUps());
+    }
+
+    @GetMapping("/{id}")
+    public ResponseEntity<FollowUpTask> getFollowUpById(
+            @PathVariable Integer id){
+
+        return followUpService.getFollowUpById(id)
+                .map(ResponseEntity::ok)
+                .orElseGet(()->
+                        ResponseEntity.notFound().build()
+                );
+    }
+
+    @PostMapping
+    public ResponseEntity<FollowUpTask> createFollowUp(
+            @RequestBody CreateFollowUpRequest request){
+
+        FollowUpTask task= followUpService.createFollowUp(request);
+
+        URI location= URI.create("/follow-ups/" + task.taskId());
+
+        return ResponseEntity.created(location).body(task);
+    }
+
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<Map<String, String>>
+    handlesInvalidRequest(IllegalArgumentException ex){
+
+        return ResponseEntity.badRequest()
+                .body(Map.of(
+                        "error", ex.getMessage()
+                ));
+    }
+}
