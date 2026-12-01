@@ -108,6 +108,25 @@ public class FollowUpRepository {
         return generatedId.intValue();
     }
 
+    public int updateStatus(long taskId, String currentStatus, String newStatus){
+
+        String sql= """
+                    UPDATE follow_up_tasks
+                    SET
+                        stats = ?,
+                        updated_at= CURRENT_TIMESTAMP
+                    WHERE task_id = ?
+                    AND stats = ?
+                """;
+
+        return jdbcTemplate.update(
+                sql,
+                newStatus,
+                taskId,
+                currentStatus
+        );
+    }
+
     private FollowUpTask mapFollowUpTask(ResultSet resultSet, int rowNum) throws SQLException {
 
         Timestamp createdAt= resultSet.getTimestamp("created_at");

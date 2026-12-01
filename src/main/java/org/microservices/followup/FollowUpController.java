@@ -1,6 +1,7 @@
 package org.microservices.followup;
 
 import org.microservices.followup.dto.CreateFollowUpRequest;
+import org.microservices.followup.dto.UpdateFollowUpStatusRequest;
 import org.microservices.followup.model.FollowUpTask;
 import org.microservices.followup.service.FollowUpService;
 import org.springframework.http.ResponseEntity;
@@ -64,5 +65,16 @@ public class FollowUpController {
                 .body(Map.of(
                         "error", ex.getMessage()
                 ));
+    }
+
+    @PatchMapping("/{taskId}/status")
+    public FollowUpTask updateFollowStatus(
+            @PathVariable Integer taskId,
+            @RequestBody UpdateFollowUpStatusRequest request){
+
+        return followUpService.updateFollowStatus(
+                taskId,
+                request
+        );
     }
 }
