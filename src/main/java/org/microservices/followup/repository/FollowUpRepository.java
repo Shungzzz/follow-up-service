@@ -67,7 +67,7 @@ public class FollowUpRepository {
         return tasks.stream().findFirst();
     }
 
-    public Integer insert(CreateFollowUpRequest request, String normalizedSeverity){
+    public Integer insert(CreateFollowUpRequest request, String normalizedSeverity, String idempotencyKey){
 
         String sql= """
                 INSERT INTO follow_up_tasks
@@ -75,8 +75,9 @@ public class FollowUpRepository {
                      reason,
                      severity,
                      recommended_action,
-                     stats)
-                VALUES(?, ?, ?, ?, ?)
+                     stats,
+                     idempotency_key)
+                VALUES(?, ?, ?, ?, ?, ?)
                 """;
 
         KeyHolder keyHolder= new GeneratedKeyHolder();
@@ -93,6 +94,7 @@ public class FollowUpRepository {
             ps.setString(3, normalizedSeverity);
             ps.setString(4, request.recommendedAction().trim());
             ps.setString(5, "PENDING");
+            ps.setString(6, idempotencyKey);
 
             return ps;
         }, keyHolder);
@@ -125,6 +127,31 @@ public class FollowUpRepository {
                 taskId,
                 currentStatus
         );
+    }
+
+    public Optional<FollowUpTask> findByIdempotencyKey(String idempotencyKey){
+
+        String sql= """
+                SELECT task_id,
+                       customer_id,
+                       reason,
+                       severity,
+                       recommended_action,
+                       stats AS status,
+                       cerated_at AS created_at,
+                       updated_at
+                FROM follow_up_tasks
+                WHERE idempotency_key = ?
+                FOR SHARE
+                """;
+
+        List<FollowUpTask> tasks = jdbcTemplate.query(
+                sql,
+                this::mapFollowUpTask,
+                idempotencyKey
+        );
+
+        return tasks.stream().findFirst();
     }
 
     private FollowUpTask mapFollowUpTask(ResultSet resultSet, int rowNum) throws SQLException {

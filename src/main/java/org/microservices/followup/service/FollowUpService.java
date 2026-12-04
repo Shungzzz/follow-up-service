@@ -1,10 +1,12 @@
 package org.microservices.followup.service;
 
 import org.microservices.followup.dto.CreateFollowUpRequest;
+import org.microservices.followup.dto.FollowUpCreateResult;
 import org.microservices.followup.dto.UpdateFollowUpStatusRequest;
 import org.microservices.followup.model.FollowUpStatus;
 import org.microservices.followup.model.FollowUpTask;
 import org.microservices.followup.repository.FollowUpRepository;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -30,7 +32,9 @@ public class FollowUpService {
     }
 
     @Transactional
-    public FollowUpTask createFollowUp(CreateFollowUpRequest request){
+    public FollowUpCreateResult createFollowUp(CreateFollowUpRequest request, String idempotencyKey){
+
+        String key= normalizeIdempotencyKey(idempotencyKey);
 
         if (request == null){
             throw new IllegalArgumentException("Request is required.");
@@ -63,11 +67,44 @@ public class FollowUpService {
             throw new IllegalArgumentException("Recommended action must contain 1 to 50 characters.");
         }
 
-        Integer taskId= followUpRepository.insert(request, severity);
+        Integer taskId;
 
-        return followUpRepository.findById(taskId)
-                .orElseThrow(()->
-                        new IllegalStateException("Created task could not be retrieved."));
+        try {
+            taskId = followUpRepository.insert(
+                    request,
+                    severity,
+                    key
+            );
+
+        } catch (DuplicateKeyException e){
+
+            FollowUpTask existingTask =
+                    followUpRepository.findByIdempotencyKey(key)
+                            .orElseThrow(()->
+                                    new ResponseStatusException(
+                                            HttpStatus.CONFLICT,
+                                            "Request conflicts with an existing record."
+                                    )
+                            );
+
+            if (!matchesOriginalRequest(existingTask, request, severity)){
+
+                throw new ResponseStatusException(
+                        HttpStatus.CONFLICT,
+                        "Idempotency key was already used with a different request."
+                );
+            }
+
+            return new FollowUpCreateResult(existingTask, false);
+        }
+
+        FollowUpTask createdTask =
+                followUpRepository.findById(taskId)
+                        .orElseThrow(()->
+                                new IllegalStateException("Created task could not be retrieved.")
+                        );
+
+        return new FollowUpCreateResult(createdTask, true);
     }
 
     public FollowUpTask getFollowUpTask(Integer taskId){
@@ -169,5 +206,53 @@ public class FollowUpService {
 
             case COMPLETED, CANCELLED -> false;
         };
+    }
+
+    private String normalizeIdempotencyKey(String key){
+
+        if (key == null || key.isBlank()){
+
+            throw new IllegalArgumentException("Idempotency-Key is required.");
+        }
+
+        try {
+
+            String value = key.trim();
+
+            UUID uuid = UUID.fromString(value);
+
+            if (!uuid.toString().equalsIgnoreCase(value)){
+                throw new IllegalArgumentException();
+            }
+
+            return uuid.toString();
+        } catch (IllegalArgumentException e){
+
+            throw new IllegalArgumentException("Idempotency-Key must be a valid UUID.");
+        }
+    }
+
+    private boolean matchesOriginalRequest(
+            FollowUpTask existingTask,
+            CreateFollowUpRequest request,
+            String normalizedSeverity){
+
+        return Objects.equals(
+                existingTask.customerId(),
+                request.customerId()
+        )
+                && Objects.equals(
+                        existingTask.reason(),
+                        request.reason().trim()
+        )
+                && Objects.equals(
+                        existingTask.severity(),
+                        normalizedSeverity
+        )
+                && Objects.equals(
+                        existingTask.recommendedAction(),
+                        request.recommendedAction().trim()
+        );
+
     }
 }

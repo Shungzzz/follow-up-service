@@ -1,6 +1,7 @@
 package org.microservices.followup;
 
 import org.microservices.followup.dto.CreateFollowUpRequest;
+import org.microservices.followup.dto.FollowUpCreateResult;
 import org.microservices.followup.dto.UpdateFollowUpStatusRequest;
 import org.microservices.followup.model.FollowUpTask;
 import org.microservices.followup.service.FollowUpService;
@@ -48,13 +49,25 @@ public class FollowUpController {
 
     @PostMapping
     public ResponseEntity<FollowUpTask> createFollowUp(
+            @RequestHeader("Idempotency-Key")
+            String idempotencyKey,
             @RequestBody CreateFollowUpRequest request){
 
-        FollowUpTask task= followUpService.createFollowUp(request);
+        FollowUpCreateResult result =
+                followUpService.createFollowUp(
+                        request,
+                        idempotencyKey
+                );
 
-        URI location= URI.create("/follow-ups/" + task.taskId());
+        FollowUpTask task = result.task();
 
-        return ResponseEntity.created(location).body(task);
+        URI endpoint = URI.create("/follow-ups/" + task.taskId());
+
+        if (result.created()){
+            return ResponseEntity.created(endpoint).body(task);
+        }
+
+        return ResponseEntity.ok().location(endpoint).body(task);
     }
 
     @ExceptionHandler(IllegalArgumentException.class)
