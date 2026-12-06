@@ -278,7 +278,7 @@ public class FollowUpApiIntegrationTest {
         } finally {
 
             start.countDown();
-            executor.shutdown();
+            executor.shutdownNow();
 
         }
     }
