@@ -277,7 +277,7 @@ public class FollowUpApiIntegrationTest {
             assertEquals(1L, countByKey(key));
         } finally {
 
-            start.countDown();;
+            start.countDown();
             executor.shutdown();
 
         }
