@@ -167,6 +167,11 @@ public class FollowUpApiIntegrationTest {
                         .firstValue("Location")
                         .orElseThrow()
         );
+
+        assertEquals(
+                first.headers().firstValue("Location"),
+                replay.headers().firstValue("Location")
+        );
     }
 
     @Test
@@ -454,6 +459,91 @@ public class FollowUpApiIntegrationTest {
         );
 
         assertEquals(2L, count.longValue());
+    }
+
+    @Test
+    void shouldRejectInvalidCreationRequestBody() throws Exception{
+
+        String key = UUID.randomUUID().toString();
+
+        String invalidBody = """
+                    {
+                        "customerId": 3,
+                        "reason": "Lesson 17 validation",
+                        "severity": "URGENT",
+                        "recommendedAction": "CONTACT_CUSTOMER"
+                    }
+                """;
+
+        HttpResponse<String> response = post(key,invalidBody);
+
+        assertEquals(400, response.statusCode());
+
+        String message = JsonPath.read(response.body(), "$.error");
+
+        assertEquals(
+                "Severity must be LOW, MEDIUM or HIGH.",
+                message);
+
+        assertEquals(0L, countByKey(key));
+
+        //Malformed JSON msut also be rejected.
+        HttpResponse<String> malformed = post(key, "{invalid-json");
+
+        assertEquals(400, malformed.statusCode());
+        assertEquals(0L, countByKey(key));
+    }
+
+    @Test
+    void shouldRejectInvalidStatusOrMissingTask() throws Exception{
+
+        String key = UUID.randomUUID().toString();
+
+        HttpResponse<String> created = post(key, BODY);
+        assertEquals(201, created.statusCode());
+
+        int id = taskId(created);
+
+        HttpResponse<String> invalidStatus = send(
+                "PATCH",
+                "/follow-ups/" + id + "/status",
+                null,
+                "{\"status\":\"INVALID\"}"
+        );
+
+        assertEquals(400, invalidStatus.statusCode());
+
+        HttpResponse<String> missingTask = send(
+                "PATCH",
+                "/follow-ups/2147483647/status",
+                null,
+                "{\"status\":\"IN_PROGRESS\"}"
+        );
+
+        assertEquals(404, missingTask.statusCode());
+
+        HttpResponse<String> invalidTaskId = send(
+                "PATCH",
+                "/follow-ups/0/status",
+                null,
+                "{\"status\":\"IN_PROGRESS\"}"
+        );
+
+        assertEquals(400, invalidTaskId.statusCode());
+
+        // Confirm the valid task was not changed.
+        HttpResponse<String> unchanged = send(
+                "GET",
+                "/follow-ups/" + id,
+                null,
+                null
+        );
+
+        assertEquals(200, unchanged.statusCode());
+
+        String status = JsonPath.read(unchanged.body(),"$.status");
+
+        assertEquals("PENDING", status);
     }
 
 }
