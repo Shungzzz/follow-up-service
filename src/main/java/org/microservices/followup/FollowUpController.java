@@ -48,7 +48,7 @@ public class FollowUpController {
             responseCode = "200",
             description = "Service is responding",
             content = @Content(
-                    mediaType = "appication/json",
+                    mediaType = "application/json",
                     schema = @Schema(implementation = Map.class),
                     examples = @ExampleObject(
                             value = """
@@ -281,9 +281,9 @@ public class FollowUpController {
             description = """
                         Permitted transitions:
                         
-                        PENDING -> IN_PROGRESS or CANCELED
-                        IN_PROGRESS -> COMPLETED or CANCELED
-                        COMPLETED and CANCELED are terminal states.
+                        PENDING -> IN_PROGRESS or CANCELLED
+                        IN_PROGRESS -> COMPLETED or CANCELLED
+                        COMPLETED and CANCELLED are terminal states.
                         
                         Repeating the current status returns the unchanged task.
                         
