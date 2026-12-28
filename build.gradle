@@ -20,12 +20,46 @@ repositories {
 dependencies {
     implementation('org.springframework.boot:spring-boot-starter-webmvc')
     implementation('org.springframework.boot:spring-boot-starter-jdbc')
+    implementation('org.springdoc:springdoc-openapi-starter-webmvc-ui:3.2.1')
     runtimeOnly('com.mysql:mysql-connector-j')
 
     testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
+    testImplementation('org.testcontainers:testcontainers-mysql:2.0.5')
     testRuntimeOnly('org.junit.platform:junit-platform-launcher')
 }
 
 tasks.named('test') {
-    useJUnitPlatform()
+
+    useJUnitPlatform {
+        excludeTags 'mysql'
+    }
+
+    testLogging {
+        events 'passed', 'skipped', 'failed'
+    }
+}
+
+tasks.register('integrationTest', Test){
+
+    description = 'Runs MySQL integration tests'
+    group = 'verification'
+
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+
+    useJUnitPlatform{
+        includeTags 'mysql'
+    }
+
+    shouldRunAfter tasks.named('test')
+
+    testLogging {
+        events 'passed', 'skipped', 'failed'
+    }
+}
+
+tasks.named('processTestResources'){
+    from('database/migrations'){
+        into 'migrations'
+    }
 }

@@ -35,6 +35,11 @@ bin/
 /nbdist/
 /.nb-gradle/
 
+# JVM diagnostic files
+hs_err_pid*.log
+replay_pid*.log
+*.hprof
+
 ### VS Code ###
 .vscode/
 
