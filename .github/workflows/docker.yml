@@ -1,0 +1,38 @@
+name: Docker image
+
+on:
+  pull_request:
+    branches: [master]
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  follow-up-docker:
+    name: follow-up-docker
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Check out this revision
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Build the Java 21 image locally
+        run: docker build --pull --tag follow-up-docker:ci .
+
+      - name: Check runtime, non-root user, boot jar and probe dependency
+        run: |
+          docker run --rm --network none --entrypoint sh follow-up-docker:ci -ec '
+            test "$(id -u)" != 0
+            test -s /app/service.jar
+            java -version
+            curl --version
+          '

@@ -45,3 +45,9 @@ replay_pid*.log
 
 ### Mac OS ###
 .DS_Store
+
+# Lesson 19 - local configuration only
+/.env
+/.env.*
+!/.env.example
+/.secrets/
